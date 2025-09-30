@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Calculadora Científica y Graficadora</title>
+  <style>
+    :root {
+      --bg: #0b0c10;
+      --panel: #111318;
+      --text: #e6e7ea;
+      --muted: #a5aab4;
+      --accent: #5ac8fa;
+      --accent-2: #34d399;
+      --danger: #ef4444;
+      --border: #23252d;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+    [data-tema="claro"] {
+      --bg: #f7f8fb;
+      --panel: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --accent-2: #059669;
+      --danger: #dc2626;
+      --border: #e5e7eb;
+      --shadow: 0 8px 24px rgba(0,0,0,.08);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; background:var(--bg); color:var(--text); font: 15px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji","Segoe UI Emoji";
+    }
+    .wrap{max-width:1100px; margin:0 auto; padding:16px;}
+    header{display:flex; align-items:center; gap:12px; justify-content:space-between; margin-bottom:16px;}
+    .title{display:flex; align-items:center; gap:12px}
+    .logo{width:40px; height:40px; border-radius:12px; background:linear-gradient(135deg,var(--accent),var(--accent-2)); box-shadow:var(--shadow)}
+    h1{font-size:20px; margin:0}
+    .sub{color:var(--muted); font-size:13px}
+    /* Subtítulo legible en tema claro */
+    [data-tema="claro"] .sub{ color:#fff; }
+    .row{display:flex; gap:16px; align-items:stretch}
+    .col{background:var(--panel); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); padding:12px; flex:1; min-width:0}
+    .col.narrow{flex:0.9}
+    .col.wide{flex:1.1}
+    .toolbar{display:flex; gap:8px; align-items:center; justify-content:space-between; margin-bottom:8px}
+    /* Títulos de secciones visibles en tema claro */
+    [data-tema="claro"] .toolbar strong{ color:#000; }
+    .btn{padding:8px 12px; border:1px solid var(--border); background:transparent; color:var(--text); border-radius:10px; cursor:pointer}
+    .btn.primary{background:var(--accent); color:white; border-color:transparent}
+    .btn.success{background:var(--accent-2); color:white; border-color:transparent}
+    .btn.danger{background:var(--danger); color:white; border-color:transparent}
+    .btn.icon{display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; padding:0}
+    /* Botones fijos del header: siempre texto blanco y fondo acentuado */
+    #temaBtn, #ayudaBtn { color:#fff !important; background: var(--accent); border-color: transparent; }
+    #temaBtn:hover, #ayudaBtn:hover { filter: brightness(0.95); }
+    .controls{display:flex; gap:8px; flex-wrap:wrap}
+    .display{background:transparent; border:1px solid var(--border); border-radius:12px; padding:10px 12px; width:100%; color:var(--text); font-size:18px}
+    .grid{display:grid; grid-template-columns: repeat(6, 1fr); gap:8px; margin-top:10px}
+    .key{padding:12px; border:1px solid var(--border); background:transparent; color:var(--text); border-radius:12px; cursor:pointer; text-align:center; font-weight:600}
+    .key.op{background:rgba(90,200,250,.1)}
+    .key.equals{background:var(--accent); color:white; border-color:transparent}
+    .hist{margin-top:8px; border-top:1px dashed var(--border); padding-top:8px; max-height:220px; overflow:auto; font-size:13px}
+    .hist-item{display:flex; justify-content:space-between; gap:8px; padding:6px 4px; border-bottom:1px dashed var(--border)}
+    .hist-item:last-child{border-bottom:none}
+    .chip{display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border:1px solid var(--border); border-radius:999px; cursor:pointer; font-size:13px; background:transparent}
+    /* Mejor visibilidad en tema claro */
+    [data-tema="claro"] .chip{ color:#000; background: rgba(0,0,0,0.06); }
+    .chips{display:flex; gap:8px; flex-wrap:wrap}
+    .canvas-wrap{position:relative; border:1px solid var(--border); border-radius:12px; overflow:hidden}
+    canvas{display:block; width:100%; height:380px; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.02))}
+    .zoom{position:absolute; right:8px; top:8px; display:flex; flex-direction:column; gap:6px; z-index:2}
+    /* Realce de botones sobre el lienzo */
+    .zoom .btn{ width:40px; height:40px; border-radius:12px; backdrop-filter: blur(6px); box-shadow: 0 8px 20px rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.12); background: rgba(17,19,24,.9); color:#fff }
+    .zoom .btn:hover{ transform: translateY(-1px); filter: brightness(1.05); }
+    .zoom .btn:active{ transform: translateY(0); filter: brightness(.98); }
+    [data-tema="claro"] .zoom .btn{ background: rgba(255,255,255,.95); color:#0f172a; border-color:#e5e7eb; box-shadow: 0 10px 24px rgba(0,0,0,.18); }
+    .legend{font-size:12px; color:var(--muted)}
+    .footer{margin-top:12px; color:var(--muted); font-size:12px; text-align:center}
+
+    /* ===== Modal de Ayuda ===== */
+    .modal{position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:50}
+    .modal[aria-hidden="false"]{display:flex}
+    .modal-backdrop{position:absolute; inset:0; background:rgba(0,0,0,.45); backdrop-filter: blur(2px)}
+    .modal-card{position:relative; width:min(720px, 92vw); max-height:80vh; overflow:auto; background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:16px; box-shadow: var(--shadow)}
+    .modal-header{display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border-bottom:1px solid var(--border)}
+    .modal-body{padding:14px 16px; line-height:1.6}
+    .modal-body ul{margin:0; padding-left:18px}
+    .modal-footer{display:flex; justify-content:flex-end; gap:8px; padding:12px 16px; border-top:1px solid var(--border)}
+    .btn.close{background:transparent; border-color:transparent; color:var(--text);}
+    [data-tema="claro"] .btn.close{ color:#000; }
+
+    @media (max-width: 900px){
+      .row{flex-direction:column}
+      canvas{height:320px}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app" data-tema="oscuro">
+    <header>
+      <div class="title">
+        <div class="logo" aria-hidden="true"></div>
+        <div>
+          <h1>Calculadora Científica + Graficadora</h1>
+          <div class="sub">R4. Mi primera aplicación con IA • Gerardo Gtz</div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn" id="temaBtn" title="Cambiar tema">🌗 Tema</button>
+        <button class="btn" id="ayudaBtn" title="Ayuda">❓ Ayuda</button>
+      </div>
+    </header>
+
+    <!-- Modal de Ayuda -->
+    <div id="ayudaModal" class="modal" aria-hidden="true">
+      <div class="modal-backdrop" id="ayudaBackdrop"></div>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="ayudaTitle">
+        <div class="modal-header">
+          <strong id="ayudaTitle">Ayuda rápida</strong>
+          <button class="btn close" id="ayudaCerrar" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="modal-body">
+          <p>Consejos para usar la <strong>Calculadora</strong> y la <strong>Graficadora</strong>:</p>
+          <ul>
+            <li>Funciones: <code>sen(x)</code> / <code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code>, <code>asin(x)</code>, <code>acos(x)</code>, <code>atan(x)</code>, <code>ln(x)</code>, <code>log(x)</code>, <code>exp(x)</code>, <code>sqrt(x)</code>.</li>
+            <li>Constantes: <code>π</code>, <code>e</code>. Coma decimal admitida (ej. <code>3,14</code>).</li>
+            <li>Potencias: <code>x^2</code>, <code>a^b</code>; raíz: <code>sqrt(·)</code> o símbolo <code>√</code>.</li>
+            <li>Trigonometría en <strong>radianes</strong>.</li>
+            <li>Historial: se guarda localmente y puedes reutilizar expresiones.</li>
+            <li>Graficadora: añade varias funciones y usa <strong>＋</strong>/<strong>－</strong> para zoom, arrastra para mover, <strong>⤾</strong> para reiniciar.</li>
+          </ul>
+        </div>
+        <div class="modal-footer">
+          <button class="btn" id="ayudaCancelar">Cerrar</button>
+          <button class="btn primary" id="ayudaOk">Entendido</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <!-- CALCULADORA -->
+      <section class="col narrow" aria-label="Calculadora científica">
+        <div class="toolbar">
+          <strong>Calculadora</strong>
+          <div class="controls">
+            <button class="btn" id="borrarTodo">AC</button>
+            <button class="btn" id="borrarUno">←</button>
+            <button class="btn" id="limpiarHist">🧹 Limpiar historial</button>
+          </div>
+        </div>
+        <input id="display" class="display" inputmode="numeric" autocomplete="off" placeholder="Escribe o usa los botones…" />
+        <div class="grid" id="teclado"></div>
+        <div class="hist" id="historial"></div>
+      </section>
+
+      <!-- GRAFICADORA -->
+      <section class="col wide" aria-label="Graficadora de funciones">
+        <div class="toolbar">
+          <strong>Graficadora f(x)</strong>
+          <div class="controls">
+            <button class="btn" id="graficarBtn">Graficar</button>
+            <button class="btn" id="limpiarBtn">Limpiar</button>
+          </div>
+        </div>
+        <div class="controls" style="margin-bottom:8px">
+          <input id="fxInput" class="display" placeholder="Escribe una función de x, ej. sen(x), x^2, ln(x), exp(x), sqrt(x)" />
+          <button class="btn success" id="agregarFuncion">Añadir f(x)</button>
+        </div>
+        <div class="chips" style="margin-bottom:8px">
+          <span class="chip" data-ej="sen(x)">sen(x)</span>
+          <span class="chip" data-ej="cos(x)">cos(x)</span>
+          <span class="chip" data-ej="x^2">x²</span>
+          <span class="chip" data-ej="ln(x)">ln(x)</span>
+          <span class="chip" data-ej="exp(x)">exp(x)</span>
+          <span class="chip" data-ej="sqrt(x)">√x</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="graf"></canvas>
+          <div class="zoom">
+            <button class="btn icon" id="zoomIn" title="Acercar">＋</button>
+            <button class="btn icon" id="zoomOut" title="Alejar">－</button>
+            <button class="btn icon" id="resetView" title="Vista inicial">⤾</button>
+          </div>
+        </div>
+        <div class="legend" id="leyenda">Eje X e Y. Usa zoom para ajustar escala.</div>
+      </section>
+    </div>
+
+    <div class="footer">Ejemplos válidos: sen(x), cos(x), x^2, ln(x), exp(x), sqrt(x). Constantes: π, e. Trigonometría en radianes.</div>
+    <div id="tests" style="display:none"></div>
+  </div>
+
+<script>
+(() => {
+  // ===================== TEMA =====================
+  const root = document.getElementById('app');
+  const temaBtn = document.getElementById('temaBtn');
+  const prefer = localStorage.getItem('tema-preferido');
+  if (prefer) root.setAttribute('data-tema', prefer);
+  temaBtn.addEventListener('click', () => {
+    const actual = root.getAttribute('data-tema');
+    const next = actual === 'claro' ? 'oscuro' : 'claro';
+    root.setAttribute('data-tema', next);
+    localStorage.setItem('tema-preferido', next);
+  });
+
+  // ===================== AYUDA =====================
+  const ayudaModal = document.getElementById('ayudaModal');
+  const ayudaOk = document.getElementById('ayudaOk');
+  const ayudaCerrar = document.getElementById('ayudaCerrar');
+  const ayudaCancelar = document.getElementById('ayudaCancelar');
+  const ayudaBackdrop = document.getElementById('ayudaBackdrop');
+
+  function abrirAyuda(){
+    ayudaModal.setAttribute('aria-hidden','false');
+    ayudaOk?.focus();
+  }
+  function cerrarAyuda(){
+    ayudaModal.setAttribute('aria-hidden','true');
+    document.getElementById('ayudaBtn').focus();
+  }
+  document.getElementById('ayudaBtn').addEventListener('click', abrirAyuda);
+  ayudaOk?.addEventListener('click', cerrarAyuda);
+  ayudaCerrar?.addEventListener('click', cerrarAyuda);
+  ayudaCancelar?.addEventListener('click', cerrarAyuda);
+  ayudaBackdrop?.addEventListener('click', cerrarAyuda);
+  window.addEventListener('keydown', (e)=>{ if(e.key==='Escape' && ayudaModal.getAttribute('aria-hidden')==='false') cerrarAyuda(); });
+
+  // ===================== EVALUADOR =====================
+  const FUNC_MAP = {
+    'sin': Math.sin,
+    'sen': Math.sin, // alias español
+    'cos': Math.cos,
+    'tan': Math.tan,
+    'asin': Math.asin,
+    'acos': Math.acos,
+    'atan': Math.atan,
+    'ln': Math.log,
+    'log': (x) => Math.log10(x),
+    'exp': Math.exp,
+    'sqrt': Math.sqrt,
+    'abs': Math.abs
+  };
+  const CONST_MAP = { 'pi': Math.PI, 'π': Math.PI, 'e': Math.E };
+  const OP_INFO = {
+    '+': {prec:2, assoc:'L', args:2, fn:(a,b)=>a+b},
+    '-': {prec:2, assoc:'L', args:2, fn:(a,b)=>a-b},
+    '*': {prec:3, assoc:'L', args:2, fn:(a,b)=>a*b},
+    '/': {prec:3, assoc:'L', args:2, fn:(a,b)=>a/b},
+    '^': {prec:4, assoc:'R', args:2, fn:(a,b)=>Math.pow(a,b)},
+    'u-': {prec:5, assoc:'R', args:1, fn:(a)=>-a},
+    'u+': {prec:5, assoc:'R', args:1, fn:(a)=>+a}
+  };
+
+  function normalizar(expr){
+    return expr
+      .replace(/,/g,'.')
+      .replace(/×/g,'*')
+      .replace(/÷/g,'/')
+      .replace(/[–—−]/g,'-')
+      .replace(/√/g,'sqrt')
+      .replace(/\s+/g,'')
+      .toLowerCase();
+  }
+
+  function tokenizar(expr){
+    const s = normalizar(expr);
+    const tokens = [];
+    let i=0; let prevType = 'start';
+
+    function emit(tok){
+      const prev = tokens[tokens.length-1];
+      const prevIsValue = prev && (prev.type==='num' || prev.type==='var' || (prev.type==='par' && prev.value===')'));
+      const currIsValueOrOpen = tok && (tok.type==='num' || tok.type==='var' || tok.type==='func' || (tok.type==='par' && tok.value==='('));
+      if (prevIsValue && currIsValueOrOpen){
+        tokens.push({type:'op', value:'*'});
+        prevType = 'op';
+      }
+      tokens.push(tok);
+      prevType = tok.type;
+    }
+
+    const isDigit = c => /[0-9.]/.test(c);
+    const isLetter = c => /[a-záéíóúñπ]/i.test(c);
+
+    while(i < s.length){
+      const c = s[i];
+      if (isDigit(c)){
+        let num = c; i++;
+        while(i<s.length && /[0-9.]/.test(s[i])){ num += s[i++]; }
+        if (num.split('.').length > 2 || num === '.' || isNaN(parseFloat(num))) throw new Error('Número inválido');
+        emit({type:'num', value: parseFloat(num)});
+        continue;
+      }
+      if (isLetter(c)){
+        let name = c; i++;
+        while(i<s.length && /[a-z0-9_π]/i.test(s[i])){ name += s[i++]; }
+        if (name in CONST_MAP) emit({type:'num', value: CONST_MAP[name]});
+        else if (name === 'x') emit({type:'var', value:'x'});
+        else if (name in FUNC_MAP) emit({type:'func', value:name});
+        else if (name === 'sen') emit({type:'func', value:'sin'});
+        else throw new Error('Símbolo desconocido: '+name);
+        continue;
+      }
+      if (c === '(' || c === ')'){ emit({type:'par', value:c}); i++; continue; }
+      if (c === ','){ emit({type:'comma', value:','}); i++; continue; }
+      if ('+-*/^'.includes(c)){
+        let op = c; i++;
+        if ((op==='+'||op==='-') && (prevType==='start'||prevType==='op'||prevType==='par')){ op = op==='-' ? 'u-' : 'u+'; }
+        emit({type:'op', value:op});
+        continue;
+      }
+      throw new Error('Carácter inválido: '+c);
+    }
+    return tokens;
+  }
+
+  function aRPN(tokens){
+    const out=[]; const stack=[];
+    for (let i=0;i<tokens.length;i++){
+      const t=tokens[i];
+      if (t.type==='num' || t.type==='var') out.push(t);
+      else if (t.type==='func') stack.push(t);
+      else if (t.type==='op'){
+        const o1 = OP_INFO[t.value];
+        if (!o1) throw new Error('Operador no soportado');
+        while (stack.length){
+          const top = stack[stack.length-1];
+          if (top.type==='op'){
+            const o2 = OP_INFO[top.value];
+            if ((o1.assoc==='L' && o1.prec <= o2.prec) || (o1.assoc==='R' && o1.prec < o2.prec)){
+              out.push(stack.pop()); continue;
+            }
+          }
+          break;
+        }
+        stack.push(t);
+      }
+      else if (t.type==='par' && t.value==='(') stack.push(t);
+      else if (t.type==='par' && t.value===')'){
+        while (stack.length && stack[stack.length-1].type!=='par') out.push(stack.pop());
+        if (!stack.length) throw new Error('Paréntesis desbalanceados');
+        stack.pop();
+        if (stack.length && stack[stack.length-1].type==='func') out.push(stack.pop());
+      }
+    }
+    while (stack.length){
+      const top = stack.pop();
+      if (top.type==='par') throw new Error('Paréntesis desbalanceados');
+      out.push(top);
+    }
+    return out;
+  }
+
+  function compilar(expr){
+    const tokens = tokenizar(expr);
+    const rpn = aRPN(tokens);
+    return function evaluar(xVal){
+      const st=[];
+      for (const t of rpn){
+        if (t.type==='num') st.push(t.value);
+        else if (t.type==='var') st.push(xVal);
+        else if (t.type==='op'){
+          const info = OP_INFO[t.value];
+          if (info.args===1){ const a=st.pop(); st.push(info.fn(a)); }
+          else { const b=st.pop(); const a=st.pop(); st.push(info.fn(a,b)); }
+        } else if (t.type==='func'){
+          const f = FUNC_MAP[t.value];
+          const a = st.pop();
+          const r = f(a);
+          st.push(r);
+        }
+      }
+      if (st.length!==1 || !isFinite(st[0])){
+        if (st.length!==1) throw new Error('Expresión inválida');
+      }
+      return st[0];
+    };
+  }
+
+  // ======== Validación de expresiones (UX amable) ========
+  function parentesisBalanceados(s){
+    let c=0; for (const ch of s){ if (ch==='(') c++; else if (ch===')'){ c--; if (c<0) return false; } } return c===0;
+  }
+  function mensajeIncompleta(expr){
+    const s = normalizar(expr);
+    if (!s) return 'Expresión vacía.';
+    if (!parentesisBalanceados(s)) return 'Paréntesis desbalanceados.';
+    if (/\(\)/.test(s)) return 'Paréntesis vacíos: agrega un valor dentro de ()';
+    if (/^[\^]/.test(s)) return 'Completa la base antes de "^".';
+    if (/[+\-*/^]$/.test(s)) return 'Expresión incompleta: termina en un operador.';
+    if (/(sin|sen|cos|tan|asin|acos|atan|ln|log|sqrt)\($/.test(s)) return 'Falta ")" para cerrar la función.';
+    return null;
+  }
+
+  // ===================== CALCULADORA =====================
+  const teclado = [
+    // Fila 1 (6 columnas)
+    '(', ')', 'π', 'e', {label:'x²', insert:'^2'}, '^',
+    // Fila 2
+    '7', '8', '9', '÷', {label:'ln', insert:'ln('}, {label:'log', insert:'log('},
+    // Fila 3
+    '4', '5', '6', '×', {label:'sen', insert:'sin('}, {label:'cos', insert:'cos('},
+    // Fila 4
+    '1', '2', '3', '−', {label:'tan', insert:'tan('}, {label:'2√', insert:'sqrt('},
+    // Fila 5 ("=" será de doble ancho)
+    '0', '.', '%', '+', '='
+  ];
+
+  const $teclado = document.getElementById('teclado');
+  const $display = document.getElementById('display');
+  const $hist = document.getElementById('historial');
+
+  // Render de botones
+  teclado.forEach(k => {
+    const label = typeof k === 'string' ? k : k.label;
+    const insert = typeof k === 'string' ? k : (k.insert ?? k.label);
+    const b = document.createElement('button');
+    const isSpacer = insert === null;
+    b.className = 'key' + (isSpacer ? ' spacer' : (isNaN(label) && label!=='.' ? ' op':'' )) + (label==='='?' equals':'');
+    b.textContent = label;
+    if (label === '=') { b.style.gridColumn = 'span 2'; }
+    if (!isSpacer){ b.addEventListener('click', () => presionar(label, insert)); }
+    else { b.setAttribute('aria-hidden','true'); b.tabIndex = -1; b.disabled = true; }
+    $teclado.appendChild(b);
+  });
+
+  function insertar(txt){
+    const start = $display.selectionStart ?? $display.value.length;
+    const end = $display.selectionEnd ?? $display.value.length;
+    const val = $display.value;
+    $display.value = val.slice(0,start) + txt + val.slice(end);
+    $display.focus();
+    const pos = start + txt.length;
+    $display.setSelectionRange(pos,pos);
+  }
+
+  // Aplica x² sobre selección/último bloque
+  function applySquare(){
+    const val = $display.value;
+    let start = $display.selectionStart ?? val.length;
+    let end = $display.selectionEnd ?? val.length;
+
+    if (start !== end){
+      const before = val.slice(0,start), sel = val.slice(start,end), after = val.slice(end);
+      $display.value = before + '(' + sel + ')^2' + after;
+      const caret = (before + '(' + sel + ')^2').length; $display.setSelectionRange(caret, caret); $display.focus(); return;
+    }
+    const left = val.slice(0,start);
+    if (/\)\s*$/.test(left)){
+      let depth = 0; let i = left.length-1;
+      for (; i>=0; i--){ const ch = left[i]; if (ch === ')') depth++; else if (ch === '('){ depth--; if (depth===0) break; } }
+      if (i>=0){ const before = left.slice(0,i), target = left.slice(i), after = val.slice(start);
+        $display.value = before + '(' + target + ')^2' + after;
+        const caret = (before + '(' + target + ')^2').length; $display.setSelectionRange(caret, caret); $display.focus(); return; }
+    }
+    const m = /(pi|π|e|[0-9]*\.?[0-9]+)\s*$/.exec(left);
+    if (m){ const idx = left.length - m[0].length; const before = left.slice(0, idx); const target = left.slice(idx); const after = val.slice(start);
+      $display.value = before + '(' + target + ')^2' + after;
+      const caret = (before + '(' + target + ')^2').length; $display.setSelectionRange(caret, caret); $display.focus(); return; }
+    // Fallback: ()^2 con cursor dentro
+    const insertText = '()^2'; $display.value = left + insertText + val.slice(start);
+    const pos = (left + '(').length; $display.setSelectionRange(pos,pos); $display.focus();
+  }
+
+  function presionar(label, insert){
+    switch(label){
+      case '=': calcular(); break;
+      case 'x²': applySquare(); break;
+      case '×': insertar('×'); break;
+      case '−': insertar('-'); break;
+      case '÷': insertar('÷'); break;
+      case '%': insertar('/100'); break;
+      default: insertar(insert);
+    }
+  }
+
+  document.getElementById('borrarTodo').onclick = ()=>{ $display.value=''; };
+  document.getElementById('borrarUno').onclick = ()=>{
+    const start = $display.selectionStart ?? $display.value.length;
+    const end = $display.selectionEnd ?? $display.value.length;
+    if (start!==end){ $display.value = $display.value.slice(0,start)+$display.value.slice(end); $display.setSelectionRange(start,start); return; }
+    if (start>0){ $display.value = $display.value.slice(0,start-1) + $display.value.slice(start); $display.setSelectionRange(start-1,start-1); }
+    $display.focus();
+  };
+  document.getElementById('limpiarHist').onclick = ()=>{ guardarHist([]); renderHist(); };
+
+  $display.addEventListener('keydown', (e)=>{ if (e.key==='Enter'){ e.preventDefault(); calcular(); } });
+
+  function calcular(){
+    const expr = $display.value;
+    if (!expr.trim()) return;
+    const msg = mensajeIncompleta(expr);
+    if (msg){ alert('Error: ' + msg); return; }
+    try{
+      const f = compilar(expr);
+      const res = f(undefined);
+      if (!isFinite(res)) throw new Error('Resultado indefinido');
+      agregarHist(expr, res);
+      $display.value = String(res);
+    }catch(err){ alert('Error: '+err.message); }
+  }
+
+  function cargarHist(){ try{ return JSON.parse(localStorage.getItem('hist-calc')||'[]'); }catch{ return []; } }
+  function guardarHist(arr){ localStorage.setItem('hist-calc', JSON.stringify(arr.slice(-50))); }
+  function renderHist(){
+    const arr = cargarHist();
+    $hist.innerHTML = '';
+    arr.slice().reverse().forEach(item =>{
+      const d = document.createElement('div'); d.className='hist-item';
+      const left = document.createElement('div'); left.textContent = item.expr + ' = ' + item.res;
+      const right = document.createElement('div'); const btn = document.createElement('button'); btn.className='btn'; btn.textContent='Usar';
+      btn.onclick = ()=>{ $display.value = item.expr; };
+      right.appendChild(btn); d.append(left,right); $hist.appendChild(d);
+    });
+  }
+  function agregarHist(expr,res){ const arr=cargarHist(); arr.push({expr,res}); guardarHist(arr); renderHist(); }
+  renderHist();
+
+  // ===================== GRAFICADORA =====================
+  const canvas = document.getElementById('graf');
+  const ctx = canvas.getContext('2d');
+  const leyenda = document.getElementById('leyenda');
+  const fxInput = document.getElementById('fxInput');
+  const funciones = []; // {expr, eval}
+
+  function resizeCanvas(){
+    const rect = canvas.getBoundingClientRect(); const dpr = Math.max(1, window.devicePixelRatio || 1);
+    canvas.width = Math.floor(rect.width * dpr); canvas.height = Math.floor(rect.height * dpr);
+    ctx.setTransform(1,0,0,1,0,0); ctx.scale(dpr,dpr); dibujar();
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  // Mundo -> pantalla
+  let escala = 40; // px por unidad
+  let origen = { x: 0, y: 0 };
+
+  function mundoAPx(x, y){
+    const rect = canvas.getBoundingClientRect();
+    const cx = rect.width/2 + (x - origen.x) * escala;
+    const cy = rect.height/2 - (y - origen.y) * escala;
+    return {x: cx, y: cy};
+  }
+  function pxAMundo(px, py){
+    const rect = canvas.getBoundingClientRect();
+    const x = (px - rect.width/2)/escala + origen.x;
+    const y = (rect.height/2 - py)/escala + origen.y;
+    return {x,y};
+  }
+
+  function limpiarCanvas(){
+    const rect = canvas.getBoundingClientRect();
+    ctx.clearRect(0,0,rect.width,rect.height);
+    ctx.fillStyle = getComputedStyle(root).getPropertyValue('--panel');
+    ctx.fillRect(0,0,rect.width,rect.height);
+
+    // Cuadrícula que se mueve con el origen
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(127,127,127,0.25)';
+    const paso = escala;
+    const fracX = origen.x - Math.floor(origen.x);
+    const fracY = origen.y - Math.floor(origen.y);
+    let startX = rect.width/2 - fracX*escala;
+    let startY = rect.height/2 + fracY*escala;
+    while (startX > 0) startX -= paso; while (startY > 0) startY -= paso;
+    for (let x = startX; x < rect.width; x += paso){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,rect.height); ctx.stroke(); }
+    for (let y = startY; y < rect.height; y += paso){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(rect.width,y); ctx.stroke(); }
+
+    // Ejes
+    const ejeX = mundoAPx(0,0).y; const ejeY = mundoAPx(0,0).x;
+    ctx.strokeStyle = 'rgba(127,127,127,0.7)';
+    ctx.beginPath(); ctx.moveTo(0,ejeX); ctx.lineTo(rect.width,ejeX); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ejeY,0); ctx.lineTo(ejeY,rect.height); ctx.stroke();
+
+    // Marcas
+    ctx.fillStyle = getComputedStyle(root).getPropertyValue('--muted');
+    ctx.font = '12px system-ui';
+    for (let i=-5;i<=5;i++){
+      const p = mundoAPx(i,0); ctx.fillText(String(i), p.x+2, ejeX-4);
+      const q = mundoAPx(0,i); ctx.fillText(String(i), ejeY+4, q.y-2);
+    }
+  }
+
+  function dibujarFunciones(){
+    const rect = canvas.getBoundingClientRect();
+    ctx.lineWidth = 2; const colores = ['#5ac8fa','#34d399','#f59e0b','#ef4444','#a78bfa','#22c55e'];
+    funciones.forEach((f, idx) =>{
+      ctx.beginPath(); ctx.strokeStyle = colores[idx % colores.length];
+      let movido = false; let prevY = null;
+      for (let px=0; px<=rect.width; px++){
+        const {x} = pxAMundo(px,0); let y = f.eval(x);
+        if (!isFinite(y)) { movido=false; prevY=null; continue; }
+        const p = mundoAPx(x,y);
+        if (!movido){ ctx.moveTo(px, p.y); movido=true; }
+        else { if (prevY!==null && Math.abs(prevY - p.y) > rect.height){ ctx.moveTo(px, p.y); } else ctx.lineTo(px, p.y); }
+        prevY = p.y;
+      }
+      ctx.stroke();
+    });
+  }
+
+  function dibujar(){ limpiarCanvas(); dibujarFunciones(); leyenda.textContent = funciones.length ? `Funciones: ${funciones.map(f=>f.expr).join(', ')}` : 'Eje X e Y. Usa zoom para ajustar escala.'; }
+
+  // Zoom y vista
+  document.getElementById('zoomIn').onclick = ()=>{ escala = Math.min(escala*1.25, 400); dibujar(); };
+  document.getElementById('zoomOut').onclick = ()=>{ escala = Math.max(escala/1.25, 10); dibujar(); };
+  document.getElementById('resetView').onclick = ()=>{ escala=40; origen={x:0,y:0}; dibujar(); };
+
+  // Arrastrar para desplazar
+  (function pan(){
+    let arr = false; let last=null;
+    canvas.addEventListener('mousedown', e=>{ arr=true; last={x:e.offsetX,y:e.offsetY}; });
+    window.addEventListener('mouseup', ()=> arr=false);
+    canvas.addEventListener('mousemove', e=>{
+      if (!arr) return; const dx=e.offsetX-last.x, dy=e.offsetY-last.y; last={x:e.offsetX,y:e.offsetY}; origen.x -= dx/escala; origen.y += dy/escala; dibujar();
+    });
+    canvas.addEventListener('touchstart', e=>{ if (e.touches.length===1){ arr=true; last={x:e.touches[0].clientX,y:e.touches[0].clientY}; }});
+    window.addEventListener('touchend', ()=> arr=false);
+    canvas.addEventListener('touchmove', e=>{ if (!arr || e.touches.length!==1) return; e.preventDefault(); const t = e.touches[0]; const dx=t.clientX-last.x, dy=t.clientY-last.y; last={x:t.clientX,y:t.clientY}; origen.x -= dx/escala; origen.y += dy/escala; dibujar(); }, {passive:false});
+  })();
+
+  // Añadir funciones
+  function normalizarFuncionEntrada(s){
+    return s.replace(/\s+/g,'')
+            .replace(/×/g,'*').replace(/÷/g,'/')
+            .replace(/[–—−]/g,'-')
+            .replace(/\^/g,'^')
+            .replace(/√/g,'sqrt')
+            .replace(/,/g,'.');
+  }
+
+  function agregarFxDesdeInput(){
+    const exprRaw = fxInput.value.trim(); if (!exprRaw) return;
+    const expr = normalizarFuncionEntrada(exprRaw);
+    try{ const ev = compilar(expr); funciones.push({expr: exprRaw, eval: (x)=> ev(x)}); fxInput.value=''; dibujar(); }
+    catch(err){ alert('Error en f(x): '+err.message); }
+  }
+
+  document.getElementById('agregarFuncion').onclick = agregarFxDesdeInput;
+  document.getElementById('graficarBtn').onclick = agregarFxDesdeInput;
+  document.getElementById('limpiarBtn').onclick = ()=>{ funciones.length=0; dibujar(); };
+
+  // Chips de ejemplo
+  document.querySelectorAll('.chip').forEach(ch=>{ ch.addEventListener('click', ()=>{ fxInput.value = ch.getAttribute('data-ej'); }); });
+
+  // Inicialización
+  resizeCanvas();
+
+  // ===================== TESTS =====================
+  (function tests(){
+    const T = []; const approx = (a,b,t=1e-9)=> Math.abs(a-b) <= t;
+    function test(name, fn){ try{ const ok = fn(); T.push({name, ok}); } catch(e){ T.push({name, ok:false, err:e.message}); } }
+
+    // Base
+    test('sin(0)=0', ()=> approx(compilar('sin(0)')(), 0));
+    test('sen(0)=0 (alias)', ()=> approx(compilar('sen(0)')(), 0));
+    test('ln(e)=1', ()=> approx(compilar('ln(e)')(), 1));
+    test('sqrt(9)=3', ()=> approx(compilar('sqrt(9)')(), 3));
+    test('√(16)=4 (símbolo)', ()=> approx(compilar('√(16)')(), 4));
+    test('coma decimal 3,14+0,001=3.141', ()=> approx(compilar('3,14+0,001')(), 3.141));
+    test('x^2 con x=3 → 9', ()=> approx(compilar('x^2')(3), 9));
+    test('cos(pi)=-1', ()=> approx(compilar('cos(pi)')(), -1));
+    test('tan(pi/4)≈1', ()=> approx(compilar('tan(pi/4)')(), 1, 1e-7));
+
+    // Adicionales
+    test('log(100)=2', ()=> approx(compilar('log(100)')(), 2));
+    test('exp(0)=1', ()=> approx(compilar('exp(0)')(), 1));
+    test('abs(-5)=5', ()=> approx(compilar('abs(-5)')(), 5));
+    test('orden de operaciones 2+3*4=14', ()=> compilar('2+3*4')() === 14);
+    test('(2+3)*4=20', ()=> compilar('(2+3)*4')() === 20);
+    test('sen(pi/2)=1', ()=> approx(compilar('sen(pi/2)')(), 1));
+
+    // Implícita
+    test('implícita: 2(3)=6', ()=> compilar('2(3)')() === 6);
+    test('implícita: 2pi≈ 2π', ()=> approx(compilar('2pi')(), 2*Math.PI));
+    test('implícita: 3sen(pi/2)=3', ()=> approx(compilar('3sen(pi/2)')(), 3));
+    test('implícita: (1+2)(3+4)=21', ()=> compilar('(1+2)(3+4)')() === 21);
+
+    // Deben fallar
+    test('error por paréntesis', ()=>{ let error=false; try{ compilar('(1+2'); }catch{ error=true; } return error; });
+    test('incompleta: 2^ → error', ()=>{ try{ compilar('2^')(); return false; }catch(e){ return true; } });
+    test('incompleta: ^2 al inicio → error', ()=>{ try{ compilar('^2')(); return false; }catch(e){ return true; } });
+    test('paréntesis vacíos → error', ()=>{ try{ compilar('()')(); return false; }catch(e){ return true; } });
+
+    const passed = T.filter(t=>t.ok).length; const failed = T.length - passed;
+    console.log(`[TESTS] Total: ${T.length}, OK: ${passed}, FAIL: ${failed}`, T);
+    const el = document.getElementById('tests'); if (el){ el.textContent = JSON.stringify({total:T.length, ok:passed, fail:failed, cases:T}, null, 2); }
+  })();
+})();
+</script>
+</body>
+</html>
